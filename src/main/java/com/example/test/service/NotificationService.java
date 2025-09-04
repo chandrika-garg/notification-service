@@ -1,17 +1,41 @@
 package com.example.test.service;
 
+import com.example.test.dto.Message;
 import com.example.test.dto.Template;
 import com.example.test.dto.User;
+import com.example.test.enums.MessageEnum;
+import com.example.test.repository.MessageRepository;
 import com.example.test.service.strategy.Sender;
 
+import java.time.Instant;
 import java.util.Map;
 
 public class NotificationService {
     private final SenderFactory factory = new SenderFactory();
+    private final MessageRepository repo = new MessageRepository();
 
     public void send(User user, Template template, Map<String, Object> meta) {
-        Sender sender = factory.forChannel(template.getChannel());
-        sender.send(user, template.getSubject(), template.getBody(), meta == null ? Map.of() : meta);
+
+        Message msg = new Message(user, template.getChannel(), template, Instant.now());
+        repo.save(msg);
+        try {
+            Sender sender = factory.forChannel(template.getChannel());
+            sender.send(user, template.getSubject(), template.getBody(), meta == null ? Map.of() : meta);
+            msg.setStatus(MessageEnum.SUCCESS);
+        } catch (Exception e) {
+            msg.setStatus(MessageEnum.FAILED);
+        }
+        msg.setUpdatedAt(Instant.now());
+        repo.save(msg);
+        showAllMessages();
+
+    }
+    public void showAllMessages() {
+        repo.findAll().forEach(System.out::println);
+    }
+
+    public void showQueuedMessages() {
+        repo.findByStatus(MessageEnum.QUEUED).forEach(System.out::println);
     }
 }
 /**
